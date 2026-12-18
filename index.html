@@ -33,8 +33,40 @@ h1{font-size:26px;margin:7px 0 6px;color:var(--navy)}.sub{color:var(--muted);fon
 @media(max-width:950px){.sidebar{width:220px}.grid{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}.tilegrid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:650px){.app{display:block}.sidebar{width:100%;padding:13px}.brand{padding:5px 8px 12px}.nav{display:flex;overflow-x:auto;gap:4px}.nav-label,.sidebar-foot{display:none}.nav button{white-space:nowrap;width:auto;padding:9px}.nav .ico{display:none}.topbar{height:55px;padding:0 16px}.content{padding:20px 15px}.grid{grid-template-columns:repeat(2,1fr);gap:9px}.card{padding:13px}.metric .num{font-size:23px}.formgrid,.tilegrid{grid-template-columns:1fr}.two{display:block}.two .card{margin-bottom:12px}}
 </style>
+
+<style>
+/* Acceso privado Supabase */
+.app{display:none}
+.login-screen{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;background:linear-gradient(135deg,#102d4b,#2878b9)}
+.login-card{width:min(100%,420px);background:#fff;border-radius:18px;padding:34px;box-shadow:0 18px 60px #071d3480}
+.login-brand{font-size:23px;font-weight:800;letter-spacing:1px;color:var(--navy);margin-bottom:28px}
+.login-brand span{color:var(--red)}
+.login-card h1{font-size:25px;margin:7px 0 6px}
+.login-card .sub{margin-bottom:22px}
+.login-card .field input{min-height:44px}
+.login-error{min-height:18px;margin:10px 0 0;color:#bd303b;font-size:12px;line-height:1.4}
+.login-foot{text-align:center;color:#8492a1;font-size:11px;margin-top:20px}
+#loginButton:disabled{opacity:.65;cursor:wait}
+@media(max-width:650px){.user span{display:none}.topbar{gap:8px}.login-card{padding:25px 21px}}
+</style>
+
 </head>
 <body>
+
+<div id="loginScreen" class="login-screen">
+  <form id="loginForm" class="login-card">
+    <div class="login-brand">TYS <span>PENSIONES</span></div>
+    <div class="eyebrow">ACCESO ADMINISTRADOR</div>
+    <h1>Iniciar sesión</h1>
+    <p class="sub">Ingresa con tu cuenta autorizada para acceder al sistema pensionario.</p>
+    <div class="field"><label for="loginEmail">Correo electrónico</label><input id="loginEmail" type="email" autocomplete="username" placeholder="tu correo" required></div>
+    <div class="field" style="margin-top:13px"><label for="loginPassword">Contraseña</label><input id="loginPassword" type="password" autocomplete="current-password" placeholder="Tu contraseña" required></div>
+    <p id="loginError" class="login-error" role="alert"></p>
+    <button id="loginButton" class="btn" type="submit" style="width:100%;margin-top:10px">Entrar al sistema</button>
+    <div class="login-foot">Acceso privado · TYS Asesores</div>
+  </form>
+</div>
+
 <div class="app">
 <aside class="sidebar">
   <div class="brand"><strong>TYS PENSIONES</strong><span>ESTUDIOS · CÁLCULO · PROYECCIÓN</span></div>
@@ -54,7 +86,7 @@ h1{font-size:26px;margin:7px 0 6px;color:var(--navy)}.sub{color:var(--muted);fon
   <div class="sidebar-foot">Sistema independiente<br>Información pensionaria IMSS<br>© TYS Asesores</div>
 </aside>
 <main class="main">
-<header class="topbar"><div class="crumb">TYS Asesores <span style="color:#c4cdd6">/</span> <b id="crumb">Panel principal</b></div><div class="user"><div class="avatar">TYS</div><span>Área de asesoría pensionaria</span></div></header>
+<header class="topbar"><div class="crumb">TYS Asesores <span style="color:#c4cdd6">/</span> <b id="crumb">Panel principal</b></div><div class="user"><div class="avatar">TYS</div><span>Área de asesoría pensionaria</span><button id="logoutButton" class="btn secondary" type="button">Cerrar sesión</button></div></header>
 <div class="content">
 <section id="inicio" class="view">
   <div class="eyebrow">Centro de control</div><h1>Panel principal</h1><p class="sub">Bienvenido a TYS PENSIONES. Administra expedientes y prepara estudios pensionarios del IMSS desde un solo lugar.</p>
@@ -188,5 +220,75 @@ function showView(id){document.querySelectorAll('.view').forEach(v=>v.classList.
 document.querySelectorAll('#nav button[data-view]').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.view)));
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.go)));
 </script>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(() => {
+  const SUPABASE_URL = 'https://uicqsbpvqmfbfxemkknp.supabase.co';
+  const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_hT4lsLruMIV-rvc-Ra8qhg_x1ii15YB';
+  const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+  const loginScreen = document.getElementById('loginScreen');
+  const loginForm = document.getElementById('loginForm');
+  const loginEmail = document.getElementById('loginEmail');
+  const loginPassword = document.getElementById('loginPassword');
+  const loginError = document.getElementById('loginError');
+  const loginButton = document.getElementById('loginButton');
+  const logoutButton = document.getElementById('logoutButton');
+  const app = document.querySelector('.app');
+
+  function showSignedIn() {
+    loginScreen.style.display = 'none';
+    app.style.display = 'flex';
+  }
+  function showSignedOut() {
+    app.style.display = 'none';
+    loginScreen.style.display = 'flex';
+  }
+
+  loginForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    loginError.textContent = '';
+    loginButton.disabled = true;
+    loginButton.textContent = 'Verificando acceso…';
+    const { error } = await client.auth.signInWithPassword({
+      email: loginEmail.value.trim(),
+      password: loginPassword.value
+    });
+    if (error) {
+      loginError.textContent = 'No se pudo iniciar sesión. Revisa el correo y la contraseña.';
+      loginButton.disabled = false;
+      loginButton.textContent = 'Entrar al sistema';
+      return;
+    }
+    loginPassword.value = '';
+    loginButton.disabled = false;
+    loginButton.textContent = 'Entrar al sistema';
+    showSignedIn();
+  });
+
+  logoutButton.addEventListener('click', async () => {
+    logoutButton.disabled = true;
+    const { error } = await client.auth.signOut();
+    logoutButton.disabled = false;
+    if (error) {
+      alert('No se pudo cerrar la sesión. Inténtalo nuevamente.');
+      return;
+    }
+    loginPassword.value = '';
+    showSignedOut();
+  });
+
+  client.auth.onAuthStateChange((_event, session) => {
+    if (session) showSignedIn();
+    else showSignedOut();
+  });
+
+  client.auth.getSession().then(({ data, error }) => {
+    if (error || !data.session) showSignedOut();
+    else showSignedIn();
+  });
+})();
+</script>
+
 </body>
 </html>
